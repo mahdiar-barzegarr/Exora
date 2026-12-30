@@ -1,5 +1,6 @@
 package com.example.currencyconverter.core.component
 
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,7 @@ fun CurrencyRow(
     isPinned: Boolean,
     onPinClick: () -> Unit,
     onClick: () -> Unit,
-    tomanPrice: String? = null,
+    usdPrice: String? = null,
     modifier: Modifier = Modifier,
     showIconBox: Boolean = false
 ) {
@@ -69,7 +70,7 @@ fun CurrencyRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(price, style = MaterialTheme.typography.titleMedium)
-            tomanPrice?.let { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
+            usdPrice?.let { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
             change?.let {
                 val flat = it.all { c -> c in "+-0.%" }
                 Text(

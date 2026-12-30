@@ -1,4 +1,5 @@
 package com.example.currencyconverter.feature.market
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,7 @@ fun MarketScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    // USD is the base for every price, as in the design
+    // used only for the dollar line under the Toman price
     val usd = state.rates.firstOrNull { it.currency.name == "USD" }
     val pinned = state.pinnedRates.map { it.currency }.toSet()
     val results = state.rates.filter {
@@ -79,11 +80,12 @@ fun MarketScreen(
     }
 
     val row: @Composable (Rate, Boolean, Boolean) -> Unit = { rate, isPinned, iconBox ->
-        val change = changeInUsd(rate, usd)
+        val change = rate.changePercent
         CurrencyRow(
             code = rate.currency.name,
             name = rate.currency.displayName,
-            price = formatPrice(rate, usd),
+            price = formatToman(rate.value),
+            usdPrice = formatUsd(rate, usd),
             change = change?.let(::formatChange),
             isUp = (change ?: 0.0) >= 0,
             isPinned = isPinned,
@@ -109,7 +111,7 @@ fun MarketScreen(
             if (searching) {
                 item { SearchInput(query) { query = it } }
             } else {
-                item { HeaderCard(state.updatedAt, inUsd = usd != null) }
+                item { HeaderCard(state.updatedAt) }
             }
 
             when {
@@ -219,7 +221,7 @@ private fun Panel(modifier: Modifier = Modifier, radius: Int, content: @Composab
 }
 
 @Composable
-private fun HeaderCard(updatedAt: String?, inUsd: Boolean) {
+private fun HeaderCard(updatedAt: String?) {
     val uriHandler = LocalUriHandler.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val cyan = MaterialTheme.colorScheme.secondary
@@ -232,7 +234,7 @@ private fun HeaderCard(updatedAt: String?, inUsd: Boolean) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Exchange rates · value of each currency in " + if (inUsd) "USD" else "Toman",
+                "Exchange rates · value of each currency in Toman and USD",
                 color = muted
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -275,19 +277,21 @@ private fun SectionTitle(text: String, action: String? = null, onAction: () -> U
     }
 }
 
-private fun formatPrice(rate: Rate, usd: Rate?): String =
-    if (usd == null || usd.value == 0.0) {
-        fixed(rate.value, 0) + " Toman"
-    } else {
-        val value = rate.value / usd.value
-        fixed(value, if (value < 0.01) 6 else 4)
-    }
+private fun formatToman(value: Double): String {
+    if (value < 100) return "${(value * 10).toInt() / 10.0} Toman"
 
-private fun changeInUsd(rate: Rate, usd: Rate?): Double? {
-    val own = rate.changePercent ?: return null
-    if (usd == null) return own
-    val base = usd.changePercent ?: return null
-    return ((1 + own / 100) / (1 + base / 100) - 1) * 100
+    return value.toLong()
+        .toString()
+        .reversed()
+        .chunked(3)
+        .joinToString(",")
+        .reversed() + " Toman"
+}
+
+private fun formatUsd(rate: Rate, usd: Rate?): String? {
+    if (usd == null || usd.value == 0.0) return null
+    val value = rate.value / usd.value
+    return "$" + fixed(value, if (value < 0.01) 6 else 4)
 }
 
 private fun formatChange(value: Double): String {

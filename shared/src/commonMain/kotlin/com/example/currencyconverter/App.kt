@@ -28,13 +28,14 @@ import com.example.currencyconverter.core.component.StatusBadge
 import com.example.currencyconverter.core.designsystem.theme.ExoraTheme
 import com.example.currencyconverter.core.designsystem.theme.Spacing
 import com.example.currencyconverter.feature.market.MarketScreen
+import com.example.currencyconverter.navigation.AppNavHost
 
 @Composable
 @Preview
 fun App() {
     ExoraTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            MarketScreen()
+            AppNavHost()
         }
     }
 }
