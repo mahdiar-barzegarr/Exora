@@ -6,19 +6,29 @@ import com.example.currencyconverter.core.util.AppResult
 import com.example.currencyconverter.domain.model.Currency
 import com.example.currencyconverter.domain.model.Rate
 import com.example.currencyconverter.domain.repositroy.RatesRepository
+import com.russhwolf.settings.Settings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.collections.emptyList
 
 class MarketViewModel(
     private val repository: RatesRepository
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(MarketUiState())
+    private val settings = Settings()
+    private val _state = MutableStateFlow(restorePinned(MarketUiState()))
     val state = _state.asStateFlow()
+
+    private fun restorePinned(initial: MarketUiState): MarketUiState {
+        val saved = settings.getStringOrNull("pinned") ?: return initial
+        return initial.copy(
+            pinned = saved.split(",")
+                .mapNotNull { n -> Currency.entries.firstOrNull { it.name == n } }
+                .toSet()
+        )
+    }
 
     init {
         viewModelScope.launch {
@@ -56,8 +66,9 @@ class MarketViewModel(
 
                 val rates = result.data.mapNotNull { item ->
 
+
                     val currency = Currency.entries.firstOrNull {
-                        it.name.equals(item.code, ignoreCase = true)
+                        it.id.equals(item.code, ignoreCase = true)
                     } ?: return@mapNotNull null
 
                     Rate(
@@ -79,13 +90,11 @@ class MarketViewModel(
         }
     }
 
-    fun togglePin(currency: Currency) = _state.update {
-        val pinned = if (currency in it.pinned) {
-            it.pinned - currency
-        } else {
-            it.pinned + currency
+    fun togglePin(currency: Currency) {
+        _state.update {
+            val pinned = if (currency in it.pinned) it.pinned - currency else it.pinned + currency
+            it.copy(pinned = pinned)
         }
-
-        it.copy(pinned = pinned)
+        settings.putString("pinned", _state.value.pinned.joinToString(",") { it.name })
     }
 }

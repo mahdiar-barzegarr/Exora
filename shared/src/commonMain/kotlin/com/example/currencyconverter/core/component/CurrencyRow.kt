@@ -95,7 +95,7 @@ fun CurrencyRow(
     }
 }
 
-private fun symbolOf(code: String) = when (code) {
+internal fun symbolOf(code: String) = when (code) {
     "USD" -> "\$"
     "EUR" -> "€"
     "GBP" -> "£"

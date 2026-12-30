@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +48,7 @@ import com.example.currencyconverter.core.component.ExoraIcons
 import com.example.currencyconverter.core.component.ScreenContainer
 import com.example.currencyconverter.core.designsystem.theme.Spacing
 import com.example.currencyconverter.core.network.HttpClientFactory
+import com.example.currencyconverter.core.util.todayText
 import com.example.currencyconverter.data.repository.RatesRepositoryImpl
 import com.example.currencyconverter.domain.model.Currency
 import com.example.currencyconverter.domain.model.Rate
@@ -71,18 +71,26 @@ fun MarketScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    // used only for the dollar line under the Toman price
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    // ❌ باگ: it.currency.popular وجود نداره
+    // ✅ fix: it.currency.isPopular
+    val mainOther = state.otherRates.filter { it.currency.isPopular }
+    val extraOther = state.otherRates.filter { !it.currency.isPopular }
+    val visibleOther = if (expanded) state.otherRates else mainOther
+
     val usd = state.rates.firstOrNull { it.currency.name == "USD" }
     val pinned = state.pinnedRates.map { it.currency }.toSet()
     val results = state.rates.filter {
         it.currency.name.contains(query.trim(), ignoreCase = true) ||
-                it.currency.displayName.contains(query.trim(), ignoreCase = true)
+                it.currency.displayName.contains(query.trim(), ignoreCase = true) ||
+                it.currency.id.contains(query.trim(), ignoreCase = true)
     }
 
     val row: @Composable (Rate, Boolean, Boolean) -> Unit = { rate, isPinned, iconBox ->
         val change = rate.changePercent
         CurrencyRow(
-            code = rate.currency.name,
+            code = rate.currency.label,
             name = rate.currency.displayName,
             price = formatToman(rate.value),
             usdPrice = formatUsd(rate, usd),
@@ -139,10 +147,10 @@ fun MarketScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
+
                     if (state.pinnedRates.isNotEmpty()) {
                         item {
                             SectionTitle("Pinned", action = "Edit favorites") {
-                                // jumps to the full list, where stars add favorites
                                 val index = 3 + state.pinnedRates.size +
                                         if (state.error != null) 1 else 0
                                 scope.launch { listState.animateScrollToItem(index) }
@@ -152,11 +160,27 @@ fun MarketScreen(
                             Panel(Modifier.animateItem(), radius = 16) { row(rate, true, true) }
                         }
                     }
+
                     item { SectionTitle("All currencies") }
-                    items(state.otherRates, key = { it.currency.name }) { rate ->
+                    items(visibleOther, key = { it.currency.name }) { rate ->
                         Column(Modifier.animateItem()) {
                             row(rate, false, false)
                             HorizontalDivider()
+                        }
+                    }
+
+                    if (extraOther.isNotEmpty()) {
+                        item {
+                            TextButton(
+                                onClick = { expanded = !expanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (expanded) "Show less ▲"
+                                    else "Show more (${extraOther.size} more) ▼",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -172,12 +196,12 @@ private fun TopBar(searching: Boolean, onSearchClick: () -> Unit) {
             Icon(ExoraIcons.Swap, contentDescription = null, Modifier.padding(8.dp).size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            "Exora",
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        val (shamsi, miladi) = remember { todayText() }
+        Column(Modifier.weight(1f)) {
+            Text("Exora", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(shamsi, style = MaterialTheme.typography.bodySmall)
+            Text(miladi, style = MaterialTheme.typography.bodySmall)
+        }
         IconTile(
             icon = if (searching) ExoraIcons.Close else ExoraIcons.Search,
             label = if (searching) "Close search" else "Search",
@@ -222,7 +246,6 @@ private fun Panel(modifier: Modifier = Modifier, radius: Int, content: @Composab
 
 @Composable
 private fun HeaderCard(updatedAt: String?) {
-    val uriHandler = LocalUriHandler.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val cyan = MaterialTheme.colorScheme.secondary
 
@@ -253,10 +276,9 @@ private fun HeaderCard(updatedAt: String?) {
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            HorizontalDivider()
+            // ✅ منبع حذف شد
             Text(
-                "Source: NerkhAra (nerkhara.com) · Tehran free market",
-                Modifier.clickable { uriHandler.openUri("https://nerkhara.com") },
+                "Tehran free market · updated periodically",
                 color = muted,
                 style = MaterialTheme.typography.bodySmall
             )
