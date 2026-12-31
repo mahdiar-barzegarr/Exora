@@ -22,6 +22,7 @@ import com.example.currencyconverter.core.component.ExoraBottomBar
 import com.example.currencyconverter.core.network.HttpClientFactory
 import com.example.currencyconverter.data.repository.RatesRepositoryImpl
 import com.example.currencyconverter.domain.model.remote.RatesApi
+import com.example.currencyconverter.feature.ConverterScreen
 import com.example.currencyconverter.feature.details.DetailsScreen
 import com.example.currencyconverter.feature.market.MarketScreen
 import com.example.currencyconverter.feature.market.MarketViewModel
@@ -31,6 +32,7 @@ object Routes {
     const val MARKET = "market"
     const val CONVERTER = "converter"
     const val DETAILS = "details/{code}"
+
 
     fun details(code: String) = "details/$code"
 }
@@ -78,9 +80,7 @@ fun AppNavHost() {
                 })
             }
             composable(Routes.CONVERTER) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Converter")
-                }
+                ConverterScreen(marketViewModel)
             }
             composable(Routes.DETAILS) { backStack ->
                 val code = backStack.arguments?.read { getStringOrNull("code") }.orEmpty()

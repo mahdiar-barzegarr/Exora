@@ -91,5 +91,6 @@ enum class Currency(
     // TON("ton", "TON", "TON", "TO"),
     // BCH("bch", "BCH", "BCH", "BC"),
 
-    IRR("irr", "IRR", "Iranian Rial", "﷼")
+    IRR("irr", "IRT", "Toman", "ت")
+
 }
