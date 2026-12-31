@@ -1,5 +1,11 @@
 package com.example.currencyconverter.feature.market
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,17 +15,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,13 +38,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +59,7 @@ import com.example.currencyconverter.core.component.ExoraIcons
 import com.example.currencyconverter.core.component.ScreenContainer
 import com.example.currencyconverter.core.designsystem.theme.Spacing
 import com.example.currencyconverter.core.network.HttpClientFactory
+import com.example.currencyconverter.core.theme.ThemeController
 import com.example.currencyconverter.core.util.todayText
 import com.example.currencyconverter.data.repository.RatesRepositoryImpl
 import com.example.currencyconverter.domain.model.Currency
@@ -56,7 +68,6 @@ import com.example.currencyconverter.domain.model.remote.RatesApi
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToLong
-import kotlinx.coroutines.launch
 
 @Composable
 fun MarketScreen(
@@ -68,23 +79,16 @@ fun MarketScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-
-    var expanded by rememberSaveable { mutableStateOf(false) }
-
-    // ❌ باگ: it.currency.popular وجود نداره
-    // ✅ fix: it.currency.isPopular
-    val mainOther = state.otherRates.filter { it.currency.isPopular }
-    val extraOther = state.otherRates.filter { !it.currency.isPopular }
-    val visibleOther = if (expanded) state.otherRates else mainOther
-
+    var showAll by rememberSaveable { mutableStateOf(false) }
     val usd = state.rates.firstOrNull { it.currency.name == "USD" }
+    var heroName by rememberSaveable { mutableStateOf("USD") }
+    val hero = state.rates.firstOrNull { it.currency.name == heroName } ?: usd
     val pinned = state.pinnedRates.map { it.currency }.toSet()
+    val others = state.otherRates.filter { showAll || it.currency.main }
     val results = state.rates.filter {
-        it.currency.name.contains(query.trim(), ignoreCase = true) ||
-                it.currency.displayName.contains(query.trim(), ignoreCase = true) ||
-                it.currency.id.contains(query.trim(), ignoreCase = true)
+        it.currency.label.contains(query.trim(), ignoreCase = true) ||
+                it.currency.name.contains(query.trim(), ignoreCase = true) ||
+                it.currency.displayName.contains(query.trim(), ignoreCase = true)
     }
 
     val row: @Composable (Rate, Boolean, Boolean) -> Unit = { rate, isPinned, iconBox ->
@@ -92,6 +96,7 @@ fun MarketScreen(
         CurrencyRow(
             code = rate.currency.label,
             name = rate.currency.displayName,
+            symbol = rate.currency.symbol,
             price = formatToman(rate.value),
             usdPrice = formatUsd(rate, usd),
             change = change?.let(::formatChange),
@@ -104,26 +109,37 @@ fun MarketScreen(
     }
 
     ScreenContainer { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = padding,
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
             item {
-                TopBar(searching) {
+                TopBar(searching = searching) {
                     searching = !searching
                     query = ""
                 }
             }
-            if (searching) {
-                item { SearchInput(query) { query = it } }
-            } else {
-                item { HeaderCard(state.updatedAt) }
+
+            item {
+                Box(Modifier.padding(vertical = Spacing.md)) {
+                    if (searching) {
+                        SearchInput(query, onChange = { query = it }, onClear = { query = "" })
+                    } else if (hero != null) {
+                        HeroCard(
+                            rate = hero,
+                            all = state.rates,
+                            updatedAt = state.updatedAt,
+                            onSelect = { heroName = it.currency.name },
+                            onClick = { onCurrencyClick(hero.currency) }
+                        )
+                    }
+                }
             }
 
             when {
-                state.isLoading -> items(5) { CurrencyRowSkeleton() }
+                state.isLoading -> items(6) {
+                    Box(Modifier.padding(bottom = 8.dp)) {
+                        Panel(radius = 18) { CurrencyRowSkeleton() }
+                    }
+                }
+
                 state.rates.isEmpty() && state.error != null ->
                     item { ErrorState(message = state.error.orEmpty(), onRetry = viewModel::retry) }
 
@@ -133,58 +149,65 @@ fun MarketScreen(
                 searching && results.isEmpty() ->
                     item { EmptyState(title = "No results", message = "Try another name or code") }
 
-                searching -> items(results, key = { it.currency.name }) { rate ->
-                    Column {
-                        row(rate, rate.currency in pinned, false)
-                        HorizontalDivider()
-                    }
+                searching -> itemsIndexed(results, key = { _, it -> it.currency.name }) { index, rate ->
+                    GroupItem(index, results.lastIndex) { row(rate, rate.currency in pinned, true) }
                 }
 
                 else -> {
                     if (state.error != null) item {
-                        Text(
-                            "Couldn't refresh. Showing older rates.",
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Couldn't refresh. Showing older rates.",
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
 
                     if (state.pinnedRates.isNotEmpty()) {
-                        item {
-                            SectionTitle("Pinned", action = "Edit favorites") {
-                                val index = 3 + state.pinnedRates.size +
-                                        if (state.error != null) 1 else 0
-                                scope.launch { listState.animateScrollToItem(index) }
-                            }
-                        }
-                        items(state.pinnedRates, key = { it.currency.name }) { rate ->
-                            Panel(Modifier.animateItem(), radius = 16) { row(rate, true, true) }
-                        }
-                    }
-
-                    item { SectionTitle("All currencies") }
-                    items(visibleOther, key = { it.currency.name }) { rate ->
-                        Column(Modifier.animateItem()) {
-                            row(rate, false, false)
-                            HorizontalDivider()
-                        }
-                    }
-
-                    if (extraOther.isNotEmpty()) {
-                        item {
-                            TextButton(
-                                onClick = { expanded = !expanded },
-                                modifier = Modifier.fillMaxWidth()
+                        item { SectionTitle("Pinned", hint = "Hold to unpin") }
+                        items(state.pinnedRates.chunked(2), key = { it.first().currency.name }) { pair ->
+                            Row(
+                                Modifier.padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    if (expanded) "Show less ▲"
-                                    else "Show more (${extraOther.size} more) ▼",
-                                    fontWeight = FontWeight.Bold
-                                )
+                                pair.forEach { rate ->
+                                    PinnedCard(
+                                        rate = rate,
+                                        usd = usd,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { onCurrencyClick(rate.currency) },
+                                        onUnpin = { viewModel.togglePin(rate.currency) }
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
+                        }
+                    }
+
+                    item { SectionTitle("Market") }
+                    itemsIndexed(others, key = { _, it -> it.currency.name }) { index, rate ->
+                        GroupItem(index, others.lastIndex, Modifier.animateItem()) {
+                            row(rate, rate.currency in pinned, true)
+                        }
+                    }
+
+                    if (state.otherRates.any { !it.currency.main }) item {
+                        TextButton(
+                            onClick = { showAll = !showAll },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        ) {
+                            Text(if (showAll) "Show less" else "Show more", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -192,116 +215,222 @@ fun MarketScreen(
 @Composable
 private fun TopBar(searching: Boolean, onSearchClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(12.dp)) {
-            Icon(ExoraIcons.Swap, contentDescription = null, Modifier.padding(8.dp).size(24.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(14.dp),
+            shadowElevation = 4.dp
+        ) {
+            Icon(
+                ExoraIcons.Swap,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(10.dp).size(22.dp)
+            )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         val (shamsi, miladi) = remember { todayText() }
         Column(Modifier.weight(1f)) {
-            Text("Exora", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(shamsi, style = MaterialTheme.typography.bodySmall)
-            Text(miladi, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Exora",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(shamsi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(" · ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(miladi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        IconTile(
+            icon = if (ThemeController.isDark) ExoraIcons.Sun else ExoraIcons.Moon,
+            label = if (ThemeController.isDark) "Light theme" else "Dark theme",
+            onClick = ThemeController::toggle
+        )
+        Spacer(Modifier.width(8.dp))
         IconTile(
             icon = if (searching) ExoraIcons.Close else ExoraIcons.Search,
             label = if (searching) "Close search" else "Search",
+            active = searching,
             onClick = onSearchClick
         )
     }
 }
 
 @Composable
-private fun IconTile(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Panel(radius = 14) {
-        Box(Modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label)
+private fun IconTile(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
 
 @Composable
-private fun SearchInput(query: String, onChange: (String) -> Unit) {
+private fun SearchInput(query: String, onChange: (String) -> Unit, onClear: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     OutlinedTextField(
         value = query,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-        placeholder = { Text("Search currency") },
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus),
+        placeholder = { Text("Search currency by name or code...") },
         singleLine = true,
-        shape = RoundedCornerShape(16.dp)
-    )
-}
-
-@Composable
-private fun Panel(modifier: Modifier = Modifier, radius: Int, content: @Composable () -> Unit) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(radius.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-        content = content
-    )
-}
-
-@Composable
-private fun HeaderCard(updatedAt: String?) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val cyan = MaterialTheme.colorScheme.secondary
-
-    Panel(Modifier.fillMaxWidth(), radius = 20) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                "Currency Market",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Exchange rates · value of each currency in Toman and USD",
-                color = muted
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(ExoraIcons.Refresh, contentDescription = null, Modifier.size(16.dp), tint = cyan)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "Periodic refresh",
-                    Modifier.weight(1f),
-                    color = cyan,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    updatedAt?.let { "Updated $it UTC" } ?: "—",
-                    color = muted,
-                    style = MaterialTheme.typography.bodySmall
+        leadingIcon = {
+            Icon(ExoraIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        trailingIcon = {
+            AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                Icon(
+                    ExoraIcons.Close,
+                    contentDescription = "Clear",
+                    modifier = Modifier.clip(CircleShape).clickable(onClick = onClear).padding(8.dp)
                 )
             }
-            // ✅ منبع حذف شد
-            Text(
-                "Tehran free market · updated periodically",
-                color = muted,
-                style = MaterialTheme.typography.bodySmall
+        },
+        shape = RoundedCornerShape(18.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+        )
+    )
+}
+
+@Composable
+private fun HeroCard(
+    rate: Rate,
+    all: List<Rate>,
+    updatedAt: String?,
+    onSelect: (Rate) -> Unit,
+    onClick: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val change = rate.changePercent
+
+    TrendCard(change, Modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                TextButton(onClick = { menu = true }) {
+                    Text(rate.currency.displayName + "  ▾", fontWeight = FontWeight.Bold)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    all.forEach { item ->
+                        DropdownMenuItem(
+                            text = { Text(item.currency.displayName) },
+                            onClick = {
+                                onSelect(item)
+                                menu = false
+                            }
+                        )
+                    }
+                }
+            }
+            change?.let { ChangeChip(formatChange(it), it >= 0) }
+        }
+        Text(
+            formatToman(rate.value),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            updatedAt?.let { "Updated $it UTC" } ?: "—",
+            color = muted,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PinnedCard(rate: Rate, usd: Rate?, modifier: Modifier, onClick: () -> Unit, onUnpin: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onUnpin),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(rate.currency.label, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(formatToman(rate.value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(formatUsd(rate, usd) ?: "—", style = MaterialTheme.typography.bodySmall, color = muted)
+            rate.changePercent?.let { ChangeChip(formatChange(it), it >= 0) }
+        }
+    }
+}
+
+/** Rows drawn as one rounded card while the list stays lazy. */
+@Composable
+private fun GroupItem(index: Int, lastIndex: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val top = if (index == 0) 22.dp else 0.dp
+    val bottom = if (index == lastIndex) 22.dp else 0.dp
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    ) {
+        Column {
+            content()
+            if (index < lastIndex) HorizontalDivider(
+                Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
             )
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        action?.let { TextButton(onClick = onAction) { Text(it, fontWeight = FontWeight.Bold) } }
+private fun Panel(
+    modifier: Modifier = Modifier,
+    radius: Int,
+    borderColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(radius.dp),
+        border = BorderStroke(1.dp, borderColor),
+        content = content
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String, hint: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        hint?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 private fun formatToman(value: Double): String {
     if (value < 100) return "${(value * 10).toInt() / 10.0} Toman"
-
     return value.toLong()
         .toString()
         .reversed()

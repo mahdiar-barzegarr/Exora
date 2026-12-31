@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
+
 object ExoraIcons {
     val Swap = line("Swap") {
         moveTo(4f, 8f); lineTo(20f, 8f); moveTo(16f, 4f); lineTo(20f, 8f); lineTo(16f, 12f)
@@ -33,6 +34,21 @@ object ExoraIcons {
     }
     val Back = line("Back") {
         moveTo(20f, 12f); lineTo(4f, 12f); moveTo(10f, 6f); lineTo(4f, 12f); lineTo(10f, 18f)
+    }
+    val Sun = line("Sun") {
+        moveTo(16f, 12f)
+        arcTo(4f, 4f, 0f, true, true, 8f, 12f)
+        arcTo(4f, 4f, 0f, true, true, 16f, 12f)
+        moveTo(12f, 2f); lineTo(12f, 5f); moveTo(12f, 19f); lineTo(12f, 22f)
+        moveTo(2f, 12f); lineTo(5f, 12f); moveTo(19f, 12f); lineTo(22f, 12f)
+        moveTo(5f, 5f); lineTo(7f, 7f); moveTo(17f, 17f); lineTo(19f, 19f)
+        moveTo(19f, 5f); lineTo(17f, 7f); moveTo(7f, 17f); lineTo(5f, 19f)
+    }
+    val Moon = line("Moon") {
+        moveTo(20f, 14f)
+        arcTo(8.5f, 8.5f, 0f, true, true, 10f, 4f)
+        arcTo(7f, 7f, 0f, false, false, 20f, 14f)
+        close()
     }
     val Star = star("Star", filled = true)
     val StarOutline = star("StarOutline", filled = false)

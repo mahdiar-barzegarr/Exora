@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.currencyconverter.data.remote.HistoryApi
 import com.example.currencyconverter.data.remote.HistoryPoint
-import com.example.currencyconverter.domain.model.Currency
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +16,9 @@ data class DetailsUiState(
 )
 
 class DetailsViewModel(
-    code: String,
+    private val code: String,
     private val api: HistoryApi
 ) : ViewModel() {
-
-
-    private val apiCode: String = Currency.fromId(code)?.id ?: code.lowercase()
 
     private val _state = MutableStateFlow(DetailsUiState())
     val state = _state.asStateFlow()
@@ -35,7 +31,7 @@ class DetailsViewModel(
         _state.value = DetailsUiState()
         viewModelScope.launch {
             _state.value = try {
-                DetailsUiState(isLoading = false, points = api.getHistory(apiCode))
+                DetailsUiState(isLoading = false, points = api.getHistory(code))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

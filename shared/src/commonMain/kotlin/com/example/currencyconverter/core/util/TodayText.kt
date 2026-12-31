@@ -30,5 +30,5 @@ fun todayText(): Pair<String, String> {
 
     val shamsi = "$jd ${faMonths[jm - 1]} $jy".map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
     val month = d.month.name.lowercase().replaceFirstChar { it.uppercase() }
-    return shamsi to "${d.day} $month $gy"
+    return "\u2067$shamsi\u2069" to "${d.day} $month $gy"
 }

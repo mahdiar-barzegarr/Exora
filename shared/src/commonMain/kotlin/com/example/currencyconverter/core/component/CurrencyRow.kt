@@ -30,6 +30,7 @@ private val Down = Color(0xFFFF6B7A)
 fun CurrencyRow(
     code: String,
     name: String,
+    symbol: String,
     price: String,
     change: String?,
     isUp: Boolean,
@@ -57,7 +58,7 @@ fun CurrencyRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                symbolOf(code),
+                symbol,
                 color = colors.secondary,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
@@ -93,18 +94,4 @@ fun CurrencyRow(
             )
         }
     }
-}
-
-internal fun symbolOf(code: String) = when (code) {
-    "USD" -> "\$"
-    "EUR" -> "€"
-    "GBP" -> "£"
-    "TRY" -> "₺"
-    "AED" -> "د.إ"
-    "CAD" -> "C\$"
-    "AUD" -> "A\$"
-    "CHF" -> "Fr"
-    "JPY", "CNY" -> "¥"
-    "IRR" -> "﷼"
-    else -> code.take(2)
 }
