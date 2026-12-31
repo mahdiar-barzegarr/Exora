@@ -27,6 +27,7 @@ import com.example.currencyconverter.core.component.SearchField
 import com.example.currencyconverter.core.component.StatusBadge
 import com.example.currencyconverter.core.designsystem.theme.ExoraTheme
 import com.example.currencyconverter.core.designsystem.theme.Spacing
+import com.example.currencyconverter.core.local.AppEnvironment
 import com.example.currencyconverter.core.theme.ThemeController
 import com.example.currencyconverter.navigation.AppNavHost
 
@@ -34,7 +35,9 @@ import com.example.currencyconverter.navigation.AppNavHost
 @Composable
 @Preview
 fun App() {
-    ExoraTheme(darkTheme = ThemeController.isDark) {
-        AppNavHost()
+    AppEnvironment {
+        ExoraTheme(darkTheme = ThemeController.isDark) {
+            AppNavHost()
+        }
     }
 }

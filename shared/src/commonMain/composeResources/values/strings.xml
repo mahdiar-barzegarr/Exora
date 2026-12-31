@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Exora</string>
+    <string name="toman_amount">%1$s Toman</string>
+    <string name="updated_utc">Updated %1$s UTC</string>
+    <string name="light_theme">Light theme</string>
+    <string name="dark_theme">Dark theme</string>
+    <string name="search">Search</string>
+    <string name="close_search">Close search</string>
+    <string name="search_hint">Search currency by name or code...</string>
+    <string name="clear">Clear</string>
+    <string name="empty_rates_title">No rates</string>
+    <string name="empty_rates_message">Nothing to show yet</string>
+    <string name="no_results_title">No results</string>
+    <string name="no_results_message">Try another name or code</string>
+    <string name="refresh_failed">Couldn't refresh. Showing older rates.</string>
+    <string name="pinned">Pinned</string>
+    <string name="hold_to_unpin">Hold to unpin</string>
+    <string name="market">Market</string>
+    <string name="show_more">Show more</string>
+    <string name="show_less">Show less</string>
+    <string name="back">Back</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="current_price">Current price</string>
+    <string name="no_chart">No chart available for this item</string>
+    <string name="range_week">7D</string>
+    <string name="range_month">1M</string>
+    <string name="range_quarter">3M</string>
+    <string name="range_year">1Y</string>
+    <string name="range_all">ALL</string>
+    <string name="lowest">Lowest</string>
+    <string name="highest">Highest</string>
+    <string name="average">Average</string>
+    <string name="difference">Difference</string>
+    <string name="chart_daily">Chart shows daily averages</string>
+</resources>

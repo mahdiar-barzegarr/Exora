@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">اکسورا</string>
+    <string name="toman_amount">%1$s تومان</string>
+    <string name="updated_utc">به‌روزرسانی: %1$s UTC</string>
+    <string name="light_theme">تم روشن</string>
+    <string name="dark_theme">تم تیره</string>
+    <string name="search">جستجو</string>
+    <string name="close_search">بستن جستجو</string>
+    <string name="search_hint">جستجوی ارز با نام یا کد...</string>
+    <string name="clear">پاک کردن</string>
+    <string name="empty_rates_title">نرخی موجود نیست</string>
+    <string name="empty_rates_message">هنوز چیزی برای نمایش نیست</string>
+    <string name="no_results_title">نتیجه‌ای پیدا نشد</string>
+    <string name="no_results_message">نام یا کد دیگری را امتحان کنید</string>
+    <string name="refresh_failed">به‌روزرسانی انجام نشد. نرخ‌های قبلی نمایش داده می‌شوند.</string>
+    <string name="pinned">پین‌شده‌ها</string>
+    <string name="hold_to_unpin">برای حذف پین نگه دارید</string>
+    <string name="market">بازار</string>
+    <string name="show_more">نمایش بیشتر</string>
+    <string name="show_less">نمایش کمتر</string>
+    <string name="back">بازگشت</string>
+    <string name="pin">پین کردن</string>
+    <string name="unpin">حذف پین</string>
+    <string name="current_price">قیمت فعلی</string>
+    <string name="no_chart">نموداری برای این مورد موجود نیست</string>
+    <string name="range_week">۷ روز</string>
+    <string name="range_month">۱ ماه</string>
+    <string name="range_quarter">۳ ماه</string>
+    <string name="range_year">۱ سال</string>
+    <string name="range_all">همه</string>
+    <string name="lowest">کمترین</string>
+    <string name="highest">بیشترین</string>
+    <string name="average">میانگین</string>
+    <string name="difference">اختلاف</string>
+    <string name="chart_daily">نمودار میانگین روزانه را نشان می‌دهد</string>
+</resources>

@@ -86,6 +86,7 @@ kotlin {
             implementation(libs.androidx.navigation.compose)
             implementation(libs.multiplatform.settings.no.arg)
             implementation(libs.kotlinx.datetime.v071)
+            implementation(compose.components.resources)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

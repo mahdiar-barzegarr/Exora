@@ -58,6 +58,11 @@ import com.example.currencyconverter.core.component.ErrorState
 import com.example.currencyconverter.core.component.ExoraIcons
 import com.example.currencyconverter.core.component.ScreenContainer
 import com.example.currencyconverter.core.designsystem.theme.Spacing
+import com.example.currencyconverter.core.local.AppLanguage
+import com.example.currencyconverter.core.local.S
+import com.example.currencyconverter.core.local.matches
+import com.example.currencyconverter.core.local.subtitle
+import com.example.currencyconverter.core.local.title
 import com.example.currencyconverter.core.network.HttpClientFactory
 import com.example.currencyconverter.core.theme.ThemeController
 import com.example.currencyconverter.core.util.todayText
@@ -85,17 +90,13 @@ fun MarketScreen(
     val hero = state.rates.firstOrNull { it.currency.name == heroName } ?: usd
     val pinned = state.pinnedRates.map { it.currency }.toSet()
     val others = state.otherRates.filter { showAll || it.currency.main }
-    val results = state.rates.filter {
-        it.currency.label.contains(query.trim(), ignoreCase = true) ||
-                it.currency.name.contains(query.trim(), ignoreCase = true) ||
-                it.currency.displayName.contains(query.trim(), ignoreCase = true)
-    }
+    val results = state.rates.filter { it.currency.matches(query) }
 
     val row: @Composable (Rate, Boolean, Boolean) -> Unit = { rate, isPinned, iconBox ->
         val change = rate.changePercent
         CurrencyRow(
-            code = rate.currency.label,
-            name = rate.currency.displayName,
+            code = rate.currency.title,
+            name = rate.currency.subtitle,
             symbol = rate.currency.symbol,
             price = formatToman(rate.value),
             usdPrice = formatUsd(rate, usd),
@@ -144,10 +145,10 @@ fun MarketScreen(
                     item { ErrorState(message = state.error.orEmpty(), onRetry = viewModel::retry) }
 
                 state.rates.isEmpty() ->
-                    item { EmptyState(title = "No rates", message = "Nothing to show yet") }
+                    item { EmptyState(title = S.emptyRatesTitle, message = S.emptyRatesMessage) }
 
                 searching && results.isEmpty() ->
-                    item { EmptyState(title = "No results", message = "Try another name or code") }
+                    item { EmptyState(title = S.noResultsTitle, message = S.noResultsMessage) }
 
                 searching -> itemsIndexed(results, key = { _, it -> it.currency.name }) { index, rate ->
                     GroupItem(index, results.lastIndex) { row(rate, rate.currency in pinned, true) }
@@ -161,7 +162,7 @@ fun MarketScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                "Couldn't refresh. Showing older rates.",
+                                S.refreshFailed,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 style = MaterialTheme.typography.bodyMedium
@@ -170,7 +171,7 @@ fun MarketScreen(
                     }
 
                     if (state.pinnedRates.isNotEmpty()) {
-                        item { SectionTitle("Pinned", hint = "Hold to unpin") }
+                        item { SectionTitle(S.pinned, hint = S.holdToUnpin) }
                         items(state.pinnedRates.chunked(2), key = { it.first().currency.name }) { pair ->
                             Row(
                                 Modifier.padding(bottom = 12.dp),
@@ -190,7 +191,7 @@ fun MarketScreen(
                         }
                     }
 
-                    item { SectionTitle("Market") }
+                    item { SectionTitle(S.market) }
                     itemsIndexed(others, key = { _, it -> it.currency.name }) { index, rate ->
                         GroupItem(index, others.lastIndex, Modifier.animateItem()) {
                             row(rate, rate.currency in pinned, true)
@@ -202,7 +203,7 @@ fun MarketScreen(
                             onClick = { showAll = !showAll },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                         ) {
-                            Text(if (showAll) "Show less" else "Show more", fontWeight = FontWeight.Bold)
+                            Text(if (showAll) S.showLess else S.showMore, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -231,28 +232,43 @@ private fun TopBar(searching: Boolean, onSearchClick: () -> Unit) {
         val (shamsi, miladi) = remember { todayText() }
         Column(Modifier.weight(1f)) {
             Text(
-                "Exora",
+                S.appName,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(shamsi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(" · ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(miladi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(shamsi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(miladi, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        LanguageButton()
+        Spacer(Modifier.width(8.dp))
         IconTile(
             icon = if (ThemeController.isDark) ExoraIcons.Sun else ExoraIcons.Moon,
-            label = if (ThemeController.isDark) "Light theme" else "Dark theme",
+            label = if (ThemeController.isDark) S.lightTheme else S.darkTheme,
             onClick = ThemeController::toggle
         )
         Spacer(Modifier.width(8.dp))
         IconTile(
             icon = if (searching) ExoraIcons.Close else ExoraIcons.Search,
-            label = if (searching) "Close search" else "Search",
+            label = if (searching) S.closeSearch else S.search,
             active = searching,
             onClick = onSearchClick
         )
+    }
+}
+
+@Composable
+private fun LanguageButton() {
+    val isFa = AppLanguage.isFa
+    Surface(
+        onClick = { AppLanguage.isFa = !isFa },
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(if (isFa) "EN" else "فا", fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -290,7 +306,7 @@ private fun SearchInput(query: String, onChange: (String) -> Unit, onClear: () -
         modifier = Modifier
             .fillMaxWidth()
             .focusRequester(focus),
-        placeholder = { Text("Search currency by name or code...") },
+        placeholder = { Text(S.searchHint) },
         singleLine = true,
         leadingIcon = {
             Icon(ExoraIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -299,7 +315,7 @@ private fun SearchInput(query: String, onChange: (String) -> Unit, onClear: () -
             AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Icon(
                     ExoraIcons.Close,
-                    contentDescription = "Clear",
+                    contentDescription = S.clear,
                     modifier = Modifier.clip(CircleShape).clickable(onClick = onClear).padding(8.dp)
                 )
             }
@@ -330,12 +346,12 @@ private fun HeroCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 TextButton(onClick = { menu = true }) {
-                    Text(rate.currency.displayName + "  ▾", fontWeight = FontWeight.Bold)
+                    Text(rate.currency.title + "  ▾", fontWeight = FontWeight.Bold)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     all.forEach { item ->
                         DropdownMenuItem(
-                            text = { Text(item.currency.displayName) },
+                            text = { Text(item.currency.title) },
                             onClick = {
                                 onSelect(item)
                                 menu = false
@@ -352,7 +368,7 @@ private fun HeroCard(
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            updatedAt?.let { "Updated $it UTC" } ?: "—",
+            updatedAt?.let { S.updated(it) } ?: "—",
             color = muted,
             style = MaterialTheme.typography.bodySmall
         )
@@ -372,7 +388,8 @@ private fun PinnedCard(rate: Rate, usd: Rate?, modifier: Modifier, onClick: () -
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(rate.currency.label, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(rate.currency.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 2, minLines = 2)
+            Text(rate.currency.subtitle, style = MaterialTheme.typography.labelSmall, color = muted)
             Text(formatToman(rate.value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(formatUsd(rate, usd) ?: "—", style = MaterialTheme.typography.bodySmall, color = muted)
             rate.changePercent?.let { ChangeChip(formatChange(it), it >= 0) }
@@ -429,14 +446,11 @@ private fun SectionTitle(text: String, hint: String? = null) {
     }
 }
 
+@Composable
 private fun formatToman(value: Double): String {
-    if (value < 100) return "${(value * 10).toInt() / 10.0} Toman"
-    return value.toLong()
-        .toString()
-        .reversed()
-        .chunked(3)
-        .joinToString(",")
-        .reversed() + " Toman"
+    val number = if (value < 100) "${(value * 10).toInt() / 10.0}"
+    else value.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+    return S.toman(number)
 }
 
 private fun formatUsd(rate: Rate, usd: Rate?): String? {
@@ -447,7 +461,7 @@ private fun formatUsd(rate: Rate, usd: Rate?): String? {
 
 private fun formatChange(value: Double): String {
     val sign = if (value >= 0) "+" else "-"
-    return sign + fixed(abs(value), 2) + "%"
+    return "\u200E" + sign + fixed(abs(value), 2) + "%"
 }
 
 private fun fixed(value: Double, decimals: Int): String {

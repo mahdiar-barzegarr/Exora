@@ -1,7 +1,6 @@
 package com.example.currencyconverter.feature.details
 
 
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,6 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.currencyconverter.core.component.ExoraIcons
+import com.example.currencyconverter.core.local.S
+import com.example.currencyconverter.core.local.subtitle
+import com.example.currencyconverter.core.local.title
+import com.example.currencyconverter.core.local.tr
 import com.example.currencyconverter.core.network.HttpClientFactory
 import com.example.currencyconverter.data.remote.HistoryApi
 import com.example.currencyconverter.data.remote.HistoryPoint
@@ -64,8 +67,9 @@ import kotlin.math.roundToLong
 private val Up = Color(0xFF12B76A)
 private val Down = Color(0xFFF04461)
 
-private enum class Range(val label: String, val days: Int) {
-    Week("7D", 7), Month("1M", 30), Quarter("3M", 90), Year("1Y", 365), All("ALL", Int.MAX_VALUE - 1)
+private enum class Range(val en: String, val fa: String, val days: Int) {
+    Week("7D", "۷ روز", 7), Month("1M", "۱ ماه", 30), Quarter("3M", "۳ ماه", 90),
+    Year("1Y", "۱ سال", 365), All("ALL", "همه", Int.MAX_VALUE - 1)
 }
 
 @Composable
@@ -107,14 +111,14 @@ fun DetailsScreen(
     ) {
         // نوار بالا
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(ExoraIcons.Back, "Back", colors.onSurface, onBack)
+            RoundButton(ExoraIcons.Back, S.back, colors.onSurface, onBack)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(currency.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(currency.displayName, color = muted, style = MaterialTheme.typography.bodySmall)
+                Text(currency.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(currency.subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
             }
             RoundButton(
                 if (isPinned) ExoraIcons.Star else ExoraIcons.StarOutline,
-                if (isPinned) "Unpin" else "Pin",
+                if (isPinned) S.unpin else S.pin,
                 if (isPinned) colors.primary else muted
             ) { marketViewModel.togglePin(currency) }
         }
@@ -130,17 +134,17 @@ fun DetailsScreen(
                     Text(currency.symbol, color = colors.primary, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text("Current price", Modifier.weight(1f), color = muted, style = MaterialTheme.typography.labelLarge)
+                Text(S.currentPrice, Modifier.weight(1f), color = muted, style = MaterialTheme.typography.labelLarge)
                 current?.let {
                     ChangeChip(
-                        (if (it >= 0) "▲ +" else "▼ -") + decimal(abs(it), 2) + "%",
+                        (if (it >= 0) "\u200E▲ +" else "\u200E▼ -") + decimal(abs(it), 2) + "%",
                         isUp = it >= 0
                     )
                 }
             }
 
             Text(
-                rate?.let { grouped(it.value) + " Toman" } ?: "—",
+                rate?.let { S.toman(grouped(it.value)) } ?: "—",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -159,7 +163,7 @@ fun DetailsScreen(
                     }
                     state.error != null || points.size < 2 ->
                         Box(Modifier.fillMaxWidth().height(160.dp), Alignment.Center) {
-                            Text("No chart available for this item", color = muted)
+                            Text(S.noChart, color = muted)
                         }
                     else -> {
                         Chart(points, trend)
@@ -181,7 +185,7 @@ fun DetailsScreen(
                                         contentColor = if (selected) colors.onPrimary else muted
                                     ) {
                                         Text(
-                                            it.label,
+                                            tr(it.en, it.fa),
                                             Modifier.padding(vertical = 10.dp),
                                             textAlign = TextAlign.Center,
                                             fontWeight = FontWeight.Bold
@@ -199,15 +203,15 @@ fun DetailsScreen(
             val min = points.minOf { it.toman }
             val max = points.maxOf { it.toman }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat("Lowest", grouped(min), Down, Modifier.weight(1f))
-                Stat("Highest", grouped(max), Up, Modifier.weight(1f))
+                Stat(S.lowest, grouped(min), Down, Modifier.weight(1f))
+                Stat(S.highest, grouped(max), Up, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat("Average", grouped(points.sumOf { it.toman } / points.size), colors.primary, Modifier.weight(1f))
+                Stat(S.average, grouped(points.sumOf { it.toman } / points.size), colors.primary, Modifier.weight(1f))
                 val diff = points.last().toman - points.first().toman
                 Stat(
-                    "Difference",
-                    (if (diff >= 0) "+" else "-") + grouped(abs(diff)),
+                    S.difference,
+                    (if (diff >= 0) "\u200E+" else "\u200E-") + grouped(abs(diff)),
                     trend,
                     Modifier.weight(1f)
                 )
@@ -215,7 +219,7 @@ fun DetailsScreen(
         }
 
         Text(
-            (market.updatedAt?.let { "Updated $it UTC · " } ?: "") + "Chart shows daily averages",
+            (market.updatedAt?.let { S.updated(it) + " · " } ?: "") + S.chartDaily,
             Modifier.fillMaxWidth(),
             color = muted,
             textAlign = TextAlign.Center,
@@ -240,7 +244,7 @@ private fun Chart(points: List<HistoryPoint>, color: Color) {
 
     Column {
         Text(
-            grouped(shown[index].toman) + " Toman",
+            S.toman(grouped(shown[index].toman)),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
