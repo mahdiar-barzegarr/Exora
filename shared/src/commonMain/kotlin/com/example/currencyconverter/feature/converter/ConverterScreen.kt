@@ -3,6 +3,8 @@ package com.example.currencyconverter.feature
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,6 +57,7 @@ import com.example.currencyconverter.feature.converter.ConverterViewModel
 import com.example.currencyconverter.feature.converter.CurrencySheet
 import com.example.currencyconverter.feature.converter.convert
 import com.example.currencyconverter.feature.market.MarketViewModel
+import com.example.currencyconverter.feature.market.updatedText
 import kotlin.math.roundToLong
 
 private const val TOMAN_PER_TOMAN = 1.0
@@ -71,6 +75,16 @@ fun ConverterScreen(
 
     val result = convert(state.amount.toDoubleOrNull() ?: 0.0, toman[state.from], toman[state.to])
     val unitRate = convert(1.0, toman[state.from], toman[state.to])
+
+    var initialized by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!initialized) {
+            viewModel.selectFrom(Currency.USD)
+            viewModel.selectTo(Currency.IRR)
+            viewModel.onAmountChange("1")
+            initialized = true
+        }
+    }
 
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
@@ -91,12 +105,38 @@ fun ConverterScreen(
                     ConverterCard {
                         Text(tr("Amount", "مقدار"), color = muted, style = MaterialTheme.typography.labelLarge)
                         AmountField(state.amount, viewModel::onAmountChange)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val presets = if (state.from == Currency.IRR) listOf("100000", "1000000", "10000000")
+                            else listOf("1", "10", "100", "1000")
+                            presets.forEach { preset ->
+                                val selected = state.amount == preset
+                                Surface(
+                                    onClick = { viewModel.onAmountChange(preset) },
+                                    shape = CircleShape,
+                                    color = if (selected) colors.primary else colors.primary.copy(alpha = 0.12f),
+                                    contentColor = if (selected) colors.onPrimary else colors.primary
+                                ) {
+                                    Text(
+                                        formatAmount(preset.toDouble()),
+                                        Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                         HorizontalDivider(thickness = 2.dp, color = colors.primary)
                         CurrencySelector(tr("From", "از"), state.from) { pickingFrom = true }
                     }
 
                     Surface(
-                        onClick = viewModel::swap,
+                        onClick = {
+                            // نتیجه قبلی می‌شود مقدار جدید
+                            viewModel.swap()
+                            result?.let { viewModel.onAmountChange(plainAmount(it)) }
+                        },
                         modifier = Modifier.size(52.dp).align(Alignment.CenterHorizontally).zIndex(1f),
                         shape = CircleShape,
                         color = colors.primary,
@@ -126,7 +166,7 @@ fun ConverterScreen(
                             color = colors.secondary,
                             style = if (number.length + unit.length > 16) MaterialTheme.typography.headlineMedium
                             else MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
@@ -151,7 +191,7 @@ fun ConverterScreen(
                             )
                         }
                         Text(
-                            market.updatedAt?.let { S.updated(it) } ?: "—",
+                            market.updatedAt?.let { updatedText(it) } ?: "—",
                             color = muted,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -169,7 +209,12 @@ fun ConverterScreen(
             currencies = currencies,
             selected = if (isFrom) state.from else state.to,
             onSelect = {
+                val newFrom = if (isFrom) it else if (it == state.from) state.to else state.from
+                val newTo = if (!isFrom) it else if (it == state.to) state.from else state.to
                 if (isFrom) viewModel.selectFrom(it) else viewModel.selectTo(it)
+                // ۱ واحد ارز خارجی، یا معادل تومانی آن
+                val amount = if (newFrom == Currency.IRR) toman[newTo]?.let(::plainAmount) ?: "1" else "1"
+                viewModel.onAmountChange(amount)
                 pickingFrom = null
             },
             onDismiss = { pickingFrom = null }
@@ -238,7 +283,6 @@ internal fun CurrencyIcon(currency: Currency) {
     }
 }
 
-/** Shows 1000000 as 1,000,000 while the stored text stays unformatted. */
 private object ThousandsSeparator : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
@@ -257,6 +301,15 @@ private object ThousandsSeparator : VisualTransformation {
         }
         return TransformedText(AnnotatedString(shown), mapping)
     }
+}
+
+private fun plainAmount(value: Double): String {
+    val decimals = if (value >= 1) 4 else 8
+    var factor = 1L
+    repeat(decimals) { factor *= 10 }
+    val scaled = (value * factor).roundToLong()
+    val text = "${scaled / factor}." + (scaled % factor).toString().padStart(decimals, '0')
+    return text.trimEnd('0').trimEnd('.')
 }
 
 private fun formatAmount(value: Double): String {

@@ -1,5 +1,7 @@
 package com.example.currencyconverter.feature.market
 
+
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -368,7 +370,7 @@ private fun HeroCard(
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            updatedAt?.let { S.updated(it) } ?: "—",
+            updatedAt?.let { updatedText(it) } ?: "—",
             color = muted,
             style = MaterialTheme.typography.bodySmall
         )
@@ -397,7 +399,6 @@ private fun PinnedCard(rate: Rate, usd: Rate?, modifier: Modifier, onClick: () -
     }
 }
 
-/** Rows drawn as one rounded card while the list stays lazy. */
 @Composable
 private fun GroupItem(index: Int, lastIndex: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val top = if (index == 0) 22.dp else 0.dp
@@ -451,6 +452,24 @@ private fun formatToman(value: Double): String {
     val number = if (value < 100) "${(value * 10).toInt() / 10.0}"
     else value.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
     return S.toman(number)
+}
+
+@Composable
+fun updatedText(raw: String): String {
+    val match = Regex("""(\d{1,2}):(\d{2})""").find(raw) ?: return S.updated(raw)
+    val (h, m) = match.destructured
+
+    val utcMinutes = h.toInt() * 60 + m.toInt()
+    val iranMinutes = (utcMinutes + 210) % 1440 // UTC+3:30
+
+    fun format(total: Int) =
+        "${(total / 60).toString().padStart(2, '0')}:${(total % 60).toString().padStart(2, '0')}"
+
+    val utc = format(utcMinutes)
+    val iran = format(iranMinutes)
+
+    return if (AppLanguage.isFa) "به‌روزرسانی: $iran ایران · $utc جهانی"
+    else "Updated $iran Iran · $utc UTC"
 }
 
 private fun formatUsd(rate: Rate, usd: Rate?): String? {
